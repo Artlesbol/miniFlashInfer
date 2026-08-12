@@ -1,0 +1,30 @@
+diff --git a/python/sglang/srt/layers/attention/attention_registry.py b/python/sglang/srt/layers/attention/attention_registry.py
+index 84237b424..2d82b03cd 100644
+--- a/python/sglang/srt/layers/attention/attention_registry.py
++++ b/python/sglang/srt/layers/attention/attention_registry.py
+@@ -66,6 +66,13 @@ def create_flashinfer_backend(runner):
+         return FlashInferMLAAttnBackend(runner)
+ 
+ 
++@register_attention_backend("mini_flashinfer")
++def create_mini_flashinfer_backend(runner):
++    from mini_flashinfer.sglang_backend import MiniFlashInferAttnBackend
++
++    return MiniFlashInferAttnBackend(runner)
++
++
+ @register_attention_backend("trtllm_mla")
+ def create_trtllm_mla_backend(runner):
+     if not runner.use_mla_backend:
+diff --git a/python/sglang/srt/server_args.py b/python/sglang/srt/server_args.py
+index 03a92501f..50c97130f 100644
+--- a/python/sglang/srt/server_args.py
++++ b/python/sglang/srt/server_args.py
+@@ -177,6 +177,7 @@ QUANTIZATION_CHOICES = [
+ ]
+ 
+ ATTENTION_BACKEND_CHOICES = [
++    "mini_flashinfer",
+     # Common
+     "triton",
+     "torch_native",

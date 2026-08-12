@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-flashinfer"
+version = "0.1.0"
+description = "A tiny, readable paged-attention backend for teaching LLM serving"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.4", "triton>=3.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mini_flashinfer*"]
