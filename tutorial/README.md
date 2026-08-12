@@ -1,12 +1,13 @@
 # miniFlashinfer 教程
 
-这个项目用约 400 行核心 Python/Triton 代码，说明 FlashInfer 一类算子库如何接入
+这个项目用约 1200 行核心 Python/Triton 代码（含 SGLang adapter 与参数校验），说明
+FlashInfer 一类算子库如何接入
 LLM serving engine。它已经在一张 A100-SXM4-40GB 上接入固定版本 SGLang，并以
 Qwen3-0.6B 与 Llama-3.1-8B 做实际推理。
 
 建议按下面顺序阅读：
 
-1. [00_plan.md](00_plan.md)：v0.1 的边界、算子选择与公平实验约束。
+1. [00_plan.md](00_plan.md)：v0.2 的边界、算子选择与公平实验约束。
 2. [01_architecture.md](01_architecture.md)：SGLang、paged KV cache 与算子库的分工。
 3. [02_operators.md](02_operators.md)：KV append、prefill/extend、decode 的实现。
 4. [03_sglang_integration.md](03_sglang_integration.md)：如何把 backend 接入 SGLang。
@@ -30,7 +31,11 @@ Qwen3-0.6B 与 Llama-3.1-8B 做实际推理。
 ```bash
 cd /workspace/miniFlashinfer
 pytest -q tests/test_ops.py
-python benchmark/bench_ops.py --warmup 20 --iterations 100
+python benchmark/bench_kv_append.py --model-shape all
+python benchmark/bench_decode.py --model-shape all
+python benchmark/bench_extend.py --model-shape all
 ```
+
+三个入口分别落盘，具体 shape 和计时合同见 `benchmark/README.md`。
 
 端到端命令与公平性检查见 [04_benchmark.md](04_benchmark.md)。

@@ -4,12 +4,38 @@ import torch
 import triton
 
 from .attention import BatchMetadata
-from .kernels import kv_append_kernel, paged_attention_kernel
+from .kernels import (
+    grouped_decode_kernel,
+    grouped_split_decode_kernel,
+    kv_append_kernel,
+    merge_split_decode_kernel,
+    paged_attention_kernel,
+    split_decode_kernel,
+    tiled_extend_attention_kernel,
+)
+
+
+# Triton autotune is used once per relevant shape. Hot calls launch the selected
+# JIT function directly, avoiding Python autotuner dispatch in serving latency.
+_AUTOTUNE_CONFIGS = {}
+_WORKSPACES = {}
+
+
+def _selected_config(kernel):
+    return next(reversed(kernel.cache.values()))
+
+
+def autotune_snapshot():
+    """JSON-friendly record of the shape buckets and selected Triton configs."""
+    return {
+        repr(key): config.all_kwargs()
+        for key, config in sorted(_AUTOTUNE_CONFIGS.items(), key=lambda item: repr(item[0]))
+    }
 
 
 def _check_float_tensor(name: str, tensor: torch.Tensor) -> None:
-    if not tensor.is_cuda or tensor.dtype not in (torch.float16, torch.bfloat16):
-        raise ValueError(f"{name} must be a CUDA FP16/BF16 tensor")
+    if not tensor.is_cuda or tensor.dtype is not torch.bfloat16:
+        raise ValueError(f"{name} must be a CUDA BF16 tensor")
 
 
 def paged_kv_append(
@@ -29,10 +55,15 @@ def paged_kv_append(
     if not all(t.is_contiguous() for t in (k, v, k_cache, v_cache)):
         raise ValueError("The teaching KV append kernel requires contiguous tensors")
     row_elements = k.shape[1] * k.shape[2]
-    block = min(triton.next_power_of_2(row_elements), 1024)
-    kv_append_kernel[(k.shape[0], triton.cdiv(row_elements, block))](
-        k, v, k_cache, v_cache, slots, k.numel(), row_elements, BLOCK=block
-    )
+    key = ("append", row_elements)
+    config = _AUTOTUNE_CONFIGS.get(key)
+    args = (k, v, k_cache, v_cache, slots, k.numel(), row_elements)
+    grid = lambda meta: (k.shape[0], triton.cdiv(row_elements, meta["BLOCK"]))
+    if config is None:
+        kv_append_kernel[grid](*args)
+        _AUTOTUNE_CONFIGS[key] = _selected_config(kv_append_kernel)
+    else:
+        kv_append_kernel.fn[grid](*args, **config.all_kwargs())
 
 
 def paged_attention(
@@ -54,7 +85,205 @@ def paged_attention(
         raise ValueError("The teaching kernel supports head_dim <= 256")
     output = torch.empty_like(q)
     block_d = triton.next_power_of_2(q.shape[2])
-    paged_attention_kernel[(q.shape[0], q.shape[1])](
+    if metadata.query_indptr is not None:
+        key = (
+            "extend",
+            metadata.req_pool_indices.numel(),
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            metadata.max_query_len,
+            metadata.max_kv_len,
+        )
+        config = _AUTOTUNE_CONFIGS.get(key)
+        grid = lambda meta: (
+                metadata.req_pool_indices.numel(),
+                q.shape[1],
+                triton.cdiv(metadata.max_query_len, meta["BLOCK_M"]),
+            )
+        args = (
+            q,
+            k_cache,
+            v_cache,
+            output,
+            req_to_token,
+            metadata.query_indptr,
+            metadata.prefix_lens,
+            metadata.req_pool_indices,
+            q.stride(0),
+            q.stride(1),
+            k_cache.stride(0),
+            k_cache.stride(1),
+            v_cache.stride(0),
+            v_cache.stride(1),
+            output.stride(0),
+            output.stride(1),
+            req_to_token.stride(0),
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            sm_scale,
+        )
+        constants = {
+            "BATCH_SIZE": metadata.req_pool_indices.numel(),
+            "MAX_QUERY_LEN": metadata.max_query_len,
+            "MAX_KV_LEN": metadata.max_kv_len,
+            "BLOCK_D": block_d,
+        }
+        if config is None:
+            tiled_extend_attention_kernel[grid](*args, **constants)
+            _AUTOTUNE_CONFIGS[key] = _selected_config(tiled_extend_attention_kernel)
+        else:
+            tiled_extend_attention_kernel.fn[grid](
+                *args, **constants, **config.all_kwargs()
+            )
+        return output
+    group_size = q.shape[1] // k_cache.shape[1]
+    if metadata.num_kv_splits > 1 and group_size == 4 and metadata.max_kv_len <= 2048:
+        key = (
+            "decode_grouped_single",
+            q.shape[0],
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            metadata.max_kv_len,
+        )
+        config = _AUTOTUNE_CONFIGS.get(key)
+        grid = (q.shape[0], k_cache.shape[1])
+        args = (
+            q,
+            k_cache,
+            v_cache,
+            output,
+            req_to_token,
+            metadata.req_pool_indices,
+            metadata.seq_lens,
+            q.stride(0),
+            q.stride(1),
+            k_cache.stride(0),
+            k_cache.stride(1),
+            v_cache.stride(0),
+            v_cache.stride(1),
+            output.stride(0),
+            output.stride(1),
+            req_to_token.stride(0),
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            sm_scale,
+        )
+        constants = {
+            "BATCH_SIZE": q.shape[0],
+            "MAX_KV_LEN": metadata.max_kv_len,
+            "BLOCK_D": block_d,
+            "GROUP_SIZE": group_size,
+        }
+        if config is None:
+            grouped_decode_kernel[grid](*args, **constants)
+            _AUTOTUNE_CONFIGS[key] = _selected_config(grouped_decode_kernel)
+        else:
+            grouped_decode_kernel.fn[grid](
+                *args, **constants, **config.all_kwargs()
+            )
+        return output
+    if metadata.num_kv_splits > 1:
+        max_splits = 16
+        partial_shape = (q.shape[0], q.shape[1], max_splits, q.shape[2])
+        lse_shape = (q.shape[0], q.shape[1], max_splits)
+        workspace_key = (q.device, partial_shape)
+        workspace = _WORKSPACES.get(workspace_key)
+        if workspace is None:
+            workspace = (
+                torch.empty(partial_shape, dtype=torch.float32, device=q.device),
+                torch.empty(lse_shape, dtype=torch.float32, device=q.device),
+            )
+            _WORKSPACES[workspace_key] = workspace
+        metadata.partial_output, metadata.partial_lse = workspace
+        partial = metadata.partial_output
+        partial_lse = metadata.partial_lse
+        grouped = group_size == 4
+        key = (
+            "decode_grouped" if grouped else "decode_split",
+            q.shape[0],
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            metadata.max_kv_len,
+        )
+        config = _AUTOTUNE_CONFIGS.get(key)
+        grid = lambda meta: (
+            q.shape[0],
+            k_cache.shape[1] if grouped else q.shape[1],
+            meta["NUM_SPLITS"],
+        )
+        args = (
+            q,
+            k_cache,
+            v_cache,
+            partial,
+            partial_lse,
+            req_to_token,
+            metadata.req_pool_indices,
+            metadata.seq_lens,
+            q.stride(0),
+            q.stride(1),
+            k_cache.stride(0),
+            k_cache.stride(1),
+            v_cache.stride(0),
+            v_cache.stride(1),
+            req_to_token.stride(0),
+            partial.stride(1),
+            partial.stride(2),
+            partial_lse.stride(1),
+            partial_lse.stride(2),
+            q.shape[1],
+            k_cache.shape[1],
+            q.shape[2],
+            sm_scale,
+        )
+        constants = {
+            "BATCH_SIZE": q.shape[0],
+            "MAX_KV_LEN": metadata.max_kv_len,
+            "BLOCK_D": block_d,
+        }
+        kernel = grouped_split_decode_kernel if grouped else split_decode_kernel
+        if grouped:
+            constants["GROUP_SIZE"] = group_size
+        if config is None:
+            kernel[grid](*args, **constants)
+            config = _selected_config(kernel)
+            _AUTOTUNE_CONFIGS[key] = config
+        else:
+            kernel.fn[grid](*args, **constants, **config.all_kwargs())
+        splits = config.kwargs["NUM_SPLITS"]
+        merge_split_decode_kernel[(q.shape[0], q.shape[1])](
+            partial,
+            partial_lse,
+            output,
+            output.stride(0),
+            output.stride(1),
+            partial.stride(1),
+            partial.stride(2),
+            partial_lse.stride(1),
+            partial_lse.stride(2),
+            q.shape[2],
+            q.shape[1],
+            NUM_SPLITS=splits,
+            BLOCK_D=block_d,
+            num_warps=4,
+        )
+        return output
+    key = (
+        "decode_single",
+        q.shape[0],
+        q.shape[1],
+        k_cache.shape[1],
+        q.shape[2],
+        metadata.max_kv_len,
+    )
+    config = _AUTOTUNE_CONFIGS.get(key)
+    grid = (q.shape[0], q.shape[1])
+    args = (
         q,
         k_cache,
         v_cache,
@@ -73,8 +302,15 @@ def paged_attention(
         k_cache.shape[1],
         q.shape[2],
         sm_scale,
-        BLOCK_N=32,
-        BLOCK_D=block_d,
-        num_warps=4,
     )
+    constants = {
+        "BATCH_SIZE": q.shape[0],
+        "MAX_KV_LEN": metadata.max_kv_len,
+        "BLOCK_D": block_d,
+    }
+    if config is None:
+        paged_attention_kernel[grid](*args, **constants)
+        _AUTOTUNE_CONFIGS[key] = _selected_config(paged_attention_kernel)
+    else:
+        paged_attention_kernel.fn[grid](*args, **constants, **config.all_kwargs())
     return output

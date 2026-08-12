@@ -1,0 +1,125 @@
+{
+  "metadata": {
+    "torch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "python": "3.12.3",
+    "time_unix": 1786566697.4348242,
+    "warmup": 10,
+    "iterations": 50,
+    "operator": "kv_append",
+    "model_shape": "qwen3_0_6b",
+    "model_shapes": {
+      "teaching": {
+        "q_heads": 16,
+        "kv_heads": 4,
+        "head_dim": 128
+      },
+      "qwen3_0_6b": {
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "llama3_1_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      }
+    },
+    "stabilize_seconds": 1.0,
+    "selected_autotune_configs": {
+      "('append', 1024)": {
+        "BLOCK": 1024,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 3
+      }
+    }
+  },
+  "records": [
+    {
+      "operator": "kv_append",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "tokens": 1,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 64.77824401855469,
+        "p50_us": 62.46399688720703,
+        "p90_us": 72.7040023803711,
+        "min_us": 60.41600036621094
+      },
+      "flashinfer": {
+        "mean_us": 53.86239242553711,
+        "p50_us": 52.2239990234375,
+        "p90_us": 56.31999969482422,
+        "min_us": 50.17599868774414
+      }
+    },
+    {
+      "operator": "kv_append",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "tokens": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 64.08192443847656,
+        "p50_us": 62.46399688720703,
+        "p90_us": 70.04159545898438,
+        "min_us": 60.41600036621094
+      },
+      "flashinfer": {
+        "mean_us": 58.920963287353516,
+        "p50_us": 52.2239990234375,
+        "p90_us": 60.82559585571289,
+        "min_us": 50.17599868774414
+      }
+    },
+    {
+      "operator": "kv_append",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "tokens": 256,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 64.73727416992188,
+        "p50_us": 62.46399688720703,
+        "p90_us": 66.86719512939453,
+        "min_us": 60.41600036621094
+      },
+      "flashinfer": {
+        "mean_us": 55.56224060058594,
+        "p50_us": 53.24800109863281,
+        "p90_us": 62.46399688720703,
+        "min_us": 7.168000221252441
+      }
+    },
+    {
+      "operator": "kv_append",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "tokens": 2048,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 65.31071472167969,
+        "p50_us": 62.46399688720703,
+        "p90_us": 69.83679962158203,
+        "min_us": 61.439998626708984
+      },
+      "flashinfer": {
+        "mean_us": 55.951358795166016,
+        "p50_us": 53.24800109863281,
+        "p90_us": 60.72319412231445,
+        "min_us": 51.19999694824219
+      }
+    }
+  ]
+}

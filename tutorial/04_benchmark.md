@@ -1,113 +1,87 @@
 # 4. Benchmark：先算子，后端到端
 
-## 4.1 环境与方法
+## 4.1 公平性与环境
 
-测试机为 NVIDIA A100-SXM4-40GB，容器固定为 `miniflashinfer-a100`。逐算子结果使用
-PyTorch 2.13.0+cu130、CUDA 13.0、FlashInfer Python 0.6.17；Llama 结果 JSON 还记录
-SGLang `0.0.0.dev1+gb501311fa.d20260812`。两边共享输入、当前 CUDA stream、预热
-次数与 CUDA Event 计时器。原始结果在
-`benchmark/results/operator.json`。本次记录使用 5 次预热、20 次计时迭代；复现命令
-的默认值提高为 20/100，以得到更稳定的分位数。
+测试机为 A100-SXM4-40GB，容器为 `miniflashinfer-a100`。软件栈是 PyTorch
+2.13.0+cu130、CUDA 13.0、FlashInfer 0.6.17 和固定提交的 SGLang。miniFlashinfer
+仅支持 BF16。
 
-下面均为 BF16、16 个 Q heads、4 个 KV heads、head dim 128；单位为 p50 微秒，
-`倍率 = mini / FlashInfer`，小于 1 才表示 mini 更快。
-
-### Decode attention
-
-| batch | KV 长度 | mini | FlashInfer | 倍率 |
-|---:|---:|---:|---:|---:|
-| 1 | 128 | 42.5 | 27.6 | 1.54x |
-| 1 | 1024 | 236.5 | 32.8 | 7.22x |
-| 1 | 4096 | 850.4 | 32.8 | 25.95x |
-| 8 | 128 | 43.0 | 26.6 | 1.62x |
-| 8 | 1024 | 241.7 | 42.0 | 5.76x |
-| 8 | 4096 | 874.5 | 89.1 | 9.82x |
-| 32 | 128 | 60.4 | 31.7 | 1.90x |
-| 32 | 1024 | 351.2 | 93.7 | 3.75x |
-| 32 | 4096 | 1304.1 | 257.0 | 5.07x |
-
-短序列下固定开销占比较高，差距相对较小；KV 变长后，FlashInfer 的分块并行优势
-迅速出现，才是更有代表性的趋势。
-
-### KV append
-
-这里直接调用 FlashInfer 的 `append_paged_kv_cache` 公共 API。为与 page-size-one
-随机物理 slots 严格对应，每个新 token 构造成一个单 token 逻辑请求。
-
-| 新 token 数 | mini | FlashInfer append | 倍率 |
-|---:|---:|---:|---:|
-| 1 | 11.3 | 15.4 | 0.73x |
-| 16 | 12.8 | 14.3 | 0.89x |
-| 256 | 13.3 | 15.4 | 0.87x |
-| 2048 | 18.4 | 20.5 | 0.90x |
-
-教学 kernel 在这个特化场景略快，因为它直接接收物理 slot；FlashInfer API 支持通用
-page size、batch/position 与 page table，额外地址语义更完整。不能把此结果外推到
-通用 paged append。
-
-### Prefill/extend attention
-
-| batch | prefix | extend | mini | FlashInfer | 倍率 |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 0 | 128 | 137.2 | 34.8 | 3.94x |
-| 1 | 1024 | 128 | 1286.1 | 67.1 | 19.18x |
-| 8 | 0 | 128 | 782.8 | 51.2 | 15.29x |
-| 8 | 1024 | 128 | 20139.0 | 180.7 | 111.43x |
-
-这组结果直接揭示教学复用 kernel 的代价：prefill 没有 query tiling，已有 prefix
-越长，重复读取越严重。
-
-## 4.2 端到端公平性合同
-
-`benchmark/bench_sglang.py` 把除 backend 外的 engine 参数、模型路径和 workload
-一起计算 SHA-256。`benchmark/compare_e2e.py` 只有在两个 hash 与 workload 完全相同
-时才输出比较。共同参数包括 BF16、TP=1、page size 1、固定 seed、关闭 CUDA Graph、
-radix cache、overlap schedule 和 chunked prefill；请求 token IDs 也由固定公式生成。
-每组先 warmup，计时区间不包含模型加载和首轮 JIT。
-
-复现 Qwen 短上下文：
+三个算子各有独立入口：
 
 ```bash
-python benchmark/bench_sglang.py --model Qwen/Qwen3-0.6B \
-  --backend flashinfer --input-len 128 --output-len 64 \
-  --requests 16 --warmup-requests 4 --batch-size 8 \
-  --output benchmark/results/qwen-short-flash.json
-python benchmark/bench_sglang.py --model Qwen/Qwen3-0.6B \
-  --backend mini_flashinfer --input-len 128 --output-len 64 \
-  --requests 16 --warmup-requests 4 --batch-size 8 \
-  --output benchmark/results/qwen-short-mini.json
-python benchmark/compare_e2e.py \
-  benchmark/results/qwen-short-flash.json \
-  benchmark/results/qwen-short-mini.json
+python benchmark/bench_kv_append.py --model-shape qwen3_0_6b
+python benchmark/bench_decode.py --model-shape qwen3_0_6b
+python benchmark/bench_extend.py --model-shape qwen3_0_6b
 ```
 
-### A100 端到端结果
+每条记录让 mini 和 FlashInfer 共享输入、CUDA stream、warmup、CUDA Event 和 shape；
+plan/metadata 均在双方计时区间外。脚本先用 BF16 GEMM 稳定 GPU 时钟，并把 Triton
+autotune 实际选中的配置写进 JSON。倍率定义为 `mini p50 / FlashInfer p50`。
+
+## 4.2 为什么初版很慢
+
+初版 KV append 已接近基线，但 attention 只有一个“每 query/head 串行扫 KV”的
+kernel：长 decode 没有 split-KV，prefill 没有 query tiling，也没有 `tl.dot` Tensor
+Core。结果是长 decode 最差约 26x，带 prefix extend 最差 111x。
+
+优化版本仍保持教学结构，只加入三点：
+
+1. prefill 使用 Tensor Core 的 query/KV 二维 tile；
+2. decode 先复用 GQA 的 K/V，再按长度选择单阶段或 split-KV + state merge；
+3. 有限 Triton autotune 搜索 tile、splits、warps 和 stages，热路径直调选中 kernel。
+
+## 4.3 优化后的逐算子结果
+
+完整逐点数据和选中配置位于 `benchmark/results/final-*.json`。下面汇总所有 shape 的
+倍率范围与几何平均：
+
+| 模型 shape | 算子 | 单点范围 | 几何平均 |
+|---|---|---:|---:|
+| Qwen3-0.6B，16Q/8KV/128 | KV append | 1.17–1.20x | 1.18x |
+| Qwen3-0.6B | decode | 0.98–1.58x | 1.21x |
+| Qwen3-0.6B | extend | 0.83–1.79x | 1.20x |
+| Llama-3.1-8B，32Q/8KV/128 | KV append | 1.15–1.17x | 1.16x |
+| Llama-3.1-8B | decode | 0.99–1.40x | 1.12x |
+| Llama-3.1-8B | extend | 0.86–1.55x | 1.06x |
+
+因此“每个单点都等于或快于 FlashInfer”尚未实现，但六组矩阵都已到同一性能量级；
+相对初版的数量级差距已经消失。Llama batch=2/kv=1024 的 decode 已由 1.36x 降至
+1.00x，真实生成边界 kv=1056 为 1.03x。剩余最差点主要是 Qwen 的中等 batch decode、
+极小 batch 的纯 prefill，以及更长 KV；进一步优化需要 warp-specialized pipeline 或
+把 KV append 与 attention 相邻工作融合。
+
+## 4.4 严格单变量端到端结果
+
+`bench_sglang.py` 对模型路径及除 backend 外所有 engine 参数计算 SHA-256；比较脚本
+要求 hash、workload 和完整 invariants 相同。两组都使用 BF16、TP=1、page size 1、
+固定请求 token/seed，并关闭 CUDA Graph、radix cache、overlap schedule 和 chunked
+prefill。warmup 使用与计时相同的 batch shape，确保两边 JIT/plan/autotune 都不进入
+计时区间。
 
 | 模型/工作负载 | FlashInfer output tok/s | mini output tok/s | mini / FlashInfer |
 |---|---:|---:|---:|
-| Qwen3-0.6B，128 in / 64 out，16 请求，batch 8 | 238.92 | 228.92 | 0.958 |
-| Qwen3-0.6B，1024 in / 32 out，8 请求，batch 4 | 109.73 | 59.10 | 0.539 |
-| Llama-3.1-8B，128 in / 32 out，4 请求，batch 2 | 45.30 | 57.52 | 1.270 |
+| Qwen3-0.6B，128 in / 64 out，16 请求，batch 8 | 232.09 | 237.63 | 1.024x |
+| Qwen3-0.6B，1024 in / 32 out，8 请求，batch 4 | 107.58 | 119.37 | 1.110x |
+| Llama-3.1-8B，128 in / 32 out，4 请求，batch 2 | 42.51 | 57.68 | 1.357x |
+| Llama-3.1-8B，1024 in / 32 out，8 请求，batch 2 | 51.17 | 47.13 | 0.921x |
 
-Llama 8B 两组统一使用 `--mem-fraction-static 0.75`；`0.55` 无法在 40GB A100 上
-同时容纳权重和 KV cache。脚本把这个值纳入 invariant hash，因此不能误把不同内存
-配置拿来比较。
+Llama 使用相同 `mem_fraction_static=0.75`；0.55 不能在 40GB A100 上同时容纳权重和
+KV cache。前三组已经打平或更快；Llama 中等长度的完整 wall-clock 仍落后 7.9%，
+因此不能笼统声称所有端到端 workload 都已打平。该组 mini 的首批为 1.70s，随后三批
+为 1.22–1.26s；双方都排除首批后的稳态吞吐为 FlashInfer 50.91、mini 51.47 output
+tok/s，即 1.011x。benchmark 同时保存完整与稳态指标以及每批原始耗时，避免用稳态
+数字掩盖一次性开销。这里也不表示 mini 的 attention 全面强于 FlashInfer：GEMM、
+MLP、采样和调度完全相同，会摊薄 attention 的差异；另外 FlashInfer 的能力面远大于
+这个 BF16/page-size-one 教学特化实现。
 
-Qwen 结果符合微基准：短上下文仅慢约 4%，到 1024-token prefill 后降为 FlashInfer
-的约 54%。Llama 的短序列、小 batch 点中教学 kernel 快 27%，与 decode 微基准的某些
-短点一致，反映固定规划/launch 开销；它不是长上下文优势，不能外推。端到端差距通常
-小于最差单算子倍率，因为线性层、MLP、采样和调度在两组完全相同，且仍占总时间。
+## 4.5 测量陷阱
 
-这些端到端数字是固定 trace 的单次完整测量（内部包含多个 request batch），用于本
-项目的功能与趋势验证，不应作为严肃发布 benchmark 的置信区间。若要发布结果，应让
-两种 backend 交替运行多轮，报告中位数和 p10/p90，并保持相同 invariant hash。
-
-## 4.3 正确解读数值一致性
-
-单算子测试以 FP32 reference 和 dtype 容差判定正确。端到端 smoke test 的 greedy
-序列在前段一致，之后可能因 BF16 reduction order 产生接近的 logits 并走向不同 token；
-固定 `ignore_eos` 保证两组仍执行相同 output token 数。benchmark 不以生成文本是否逐
-token 相等作为性能公平性的条件，但保存 `output_ids` 供审计。
-
-不要把第一次模型加载/JIT 时间当吞吐；不要比较不同 page size、radix cache 命中、
-CUDA Graph 或请求 trace；也不要只报短序列上偶然有利的单个点。
+- Triton autotune key 不能使用逐 token 变化的精确 KV 长度，否则生成每一步都会重搜；
+  本项目使用 2 的幂长度桶。
+- warmup batch 必须与 measured batch 相同，否则第一批计时会包含新 shape 搜索。
+- 应同时报告完整 wall-clock 与排除双方首批的稳态值；前者反映残余一次性开销，后者
+  检查持续服务是否打平。不能只选择其中更好看的一个。
+- autotuner wrapper 的 Python dispatch 会污染微秒级测量；搜索完成后应直调 JIT kernel。
+- A100 动态时钟会使不同进程的绝对微秒数出现档位变化；同进程 ratio 更可信。
+- BF16 reduction order 可能让 greedy token 后续分叉。算子正确性由 FP32 reference 和
+  容差判定，端到端固定 `ignore_eos` 保证工作 token 数一致，并保存 output IDs 审计。

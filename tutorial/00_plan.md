@@ -1,4 +1,4 @@
-# miniFlashinfer v0.1 implementation plan
+# miniFlashinfer v0.2 implementation plan
 
 ## Goal
 
@@ -7,7 +7,7 @@ Qwen3-0.6B and Llama-3.1-8B model graphs in SGLang on one NVIDIA A100. The
 project teaches the boundary between a serving scheduler, a paged KV cache, and
 GPU attention kernels. It is not a drop-in replacement for all FlashInfer APIs.
 
-## Deliberate v0.1 scope
+## Deliberate v0.2 scope
 
 The backend replaces only the attention path used by dense MHA/GQA models:
 
@@ -30,7 +30,7 @@ and enforces a meaningful controlled benchmark.
 - Triton kernels own paged KV writes and online-softmax attention. No generated
   template matrix, JIT cache manager, workspace planner, CUDA graphs, quantized
   KV cache, speculative decoding, sliding window, MLA, or distributed attention
-  is included in v0.1.
+  is included in v0.2.
 - Like FlashInfer, the public layer separates metadata preparation from execution
   and operates directly on paged KV storage. Unlike production FlashInfer, the
   metadata is intentionally plain PyTorch tensors and Python dataclasses.
@@ -39,7 +39,7 @@ and enforces a meaningful controlled benchmark.
 
 - Compare every operator with a PyTorch float32 reference over multiple lengths,
   batch sizes, head dimensions, MHA/GQA ratios, and non-contiguous page mappings.
-- Test BF16 and FP16 with explicit tolerances; fail on NaN/Inf.
+- Test BF16 with an explicit tolerance against an FP32 reference; fail on NaN/Inf.
 - Compare greedy token IDs and logits between SGLang FlashInfer and
   miniFlashinfer for fixed prompts before performance measurement.
 

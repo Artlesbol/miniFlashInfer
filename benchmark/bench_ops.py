@@ -1,4 +1,4 @@
-"""Matched microbenchmarks: same inputs, stream, warmup, and timer."""
+"""Matched operator microbenchmarks: same inputs, stream, warmup, and timer."""
 
 import argparse
 import json
@@ -19,6 +19,16 @@ from mini_flashinfer import (
     paged_attention,
     paged_kv_append,
 )
+from mini_flashinfer.ops import autotune_snapshot
+
+
+MODEL_SHAPES = {
+    # Kept as a tiny synthetic shape for following the tutorial tables.
+    "teaching": {"q_heads": 16, "kv_heads": 4, "head_dim": 128},
+    # TP=1 attention shapes of the two end-to-end target models.
+    "qwen3_0_6b": {"q_heads": 16, "kv_heads": 8, "head_dim": 128},
+    "llama3_1_8b": {"q_heads": 32, "kv_heads": 8, "head_dim": 128},
+}
 
 
 def measure(fn, warmup: int, iterations: int) -> dict[str, float]:
@@ -41,6 +51,17 @@ def measure(fn, warmup: int, iterations: int) -> dict[str, float]:
         "p90_us": values.quantile(0.90).item(),
         "min_us": values.min().item(),
     }
+
+
+def stabilize_gpu(seconds: float) -> None:
+    """Raise clocks before tiny-kernel timing without requiring admin access."""
+    if seconds <= 0:
+        return
+    x = torch.randn(4096, 4096, dtype=torch.bfloat16, device="cuda")
+    deadline = time.perf_counter() + seconds
+    while time.perf_counter() < deadline:
+        torch.mm(x, x)
+        torch.cuda.synchronize()
 
 
 def bench_decode(batch, kv_len, q_heads, kv_heads, head_dim, dtype, warmup, iterations):
@@ -155,21 +176,96 @@ def bench_extend(batch, prefix_len, extend_len, q_heads, kv_heads, head_dim, dty
     }
 
 
-def main():
+def _selected_shapes(model_shape: str):
+    if model_shape == "all":
+        return MODEL_SHAPES.items()
+    return ((model_shape, MODEL_SHAPES[model_shape]),)
+
+
+def run_cases(operator: str, model_shape: str, dtype, warmup: int, iterations: int):
+    records = []
+    for shape_name, shape in _selected_shapes(model_shape):
+        q_heads = shape["q_heads"]
+        kv_heads = shape["kv_heads"]
+        head_dim = shape["head_dim"]
+        if operator in ("all", "decode"):
+            for batch in (1, 2, 8, 32):
+                for kv_len in (128, 1024, 1056, 2048, 4096):
+                    records.append(
+                        {
+                            "operator": "decode",
+                            "model_shape": shape_name,
+                            **bench_decode(
+                                batch,
+                                kv_len,
+                                q_heads,
+                                kv_heads,
+                                head_dim,
+                                dtype,
+                                warmup,
+                                iterations,
+                            ),
+                        }
+                    )
+        if operator in ("all", "kv_append"):
+            for tokens in (1, 16, 256, 2048):
+                records.append(
+                    {
+                        "operator": "kv_append",
+                        "model_shape": shape_name,
+                        **bench_append(
+                            tokens, kv_heads, head_dim, dtype, warmup, iterations
+                        ),
+                    }
+                )
+        if operator in ("all", "extend"):
+            for batch, prefix_len, extend_len in (
+                (1, 0, 128),
+                (1, 1024, 128),
+                (2, 1024, 128),
+                (8, 0, 128),
+                (8, 1024, 128),
+            ):
+                records.append(
+                    {
+                        "operator": "extend",
+                        "model_shape": shape_name,
+                        **bench_extend(
+                            batch,
+                            prefix_len,
+                            extend_len,
+                            q_heads,
+                            kv_heads,
+                            head_dim,
+                            dtype,
+                            warmup,
+                            iterations,
+                        ),
+                    }
+                )
+    return records
+
+
+def main(default_operator=None):
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--operator",
+        choices=("all", "decode", "extend", "kv_append"),
+        default=default_operator or "all",
+    )
+    parser.add_argument(
+        "--model-shape", choices=("all", *MODEL_SHAPES), default="all"
+    )
     parser.add_argument("--warmup", type=int, default=20)
     parser.add_argument("--iterations", type=int, default=100)
-    parser.add_argument("--output", default="benchmark/results/operator.json")
+    parser.add_argument("--stabilize-seconds", type=float, default=1.0)
+    parser.add_argument("--output")
     args = parser.parse_args()
     dtype = torch.bfloat16
-    records = []
-    for batch in (1, 8, 32):
-        for kv_len in (128, 1024, 4096):
-            records.append({"operator": "decode", **bench_decode(batch, kv_len, 16, 4, 128, dtype, args.warmup, args.iterations)})
-    for tokens in (1, 16, 256, 2048):
-        records.append({"operator": "kv_append", **bench_append(tokens, 4, 128, dtype, args.warmup, args.iterations)})
-    for batch, prefix_len, extend_len in ((1, 0, 128), (1, 1024, 128), (8, 0, 128), (8, 1024, 128)):
-        records.append({"operator": "extend", **bench_extend(batch, prefix_len, extend_len, 16, 4, 128, dtype, args.warmup, args.iterations)})
+    stabilize_gpu(args.stabilize_seconds)
+    records = run_cases(
+        args.operator, args.model_shape, dtype, args.warmup, args.iterations
+    )
     payload = {
         "metadata": {
             "torch": torch.__version__,
@@ -179,10 +275,16 @@ def main():
             "time_unix": time.time(),
             "warmup": args.warmup,
             "iterations": args.iterations,
+            "operator": args.operator,
+            "model_shape": args.model_shape,
+            "model_shapes": MODEL_SHAPES,
+            "stabilize_seconds": args.stabilize_seconds,
+            "selected_autotune_configs": autotune_snapshot(),
         },
         "records": records,
     }
-    with open(args.output, "w") as file:
+    output = args.output or f"benchmark/results/{args.operator}.json"
+    with open(output, "w") as file:
         json.dump(payload, file, indent=2)
     print(json.dumps(payload, indent=2))
 

@@ -61,24 +61,36 @@ def main():
     engine = sgl.Engine(**engine_args)
     try:
         vocab_size = int(engine.tokenizer_manager.tokenizer.vocab_size)
-        all_ids = make_requests(args.warmup_requests + args.requests, args.input_len, vocab_size)
+        # Autotuned kernels key on batch shape. Warm up at the exact measured
+        # batch size so compilation/search is never charged to the timed region.
+        effective_warmup = max(args.warmup_requests, args.batch_size)
+        all_ids = make_requests(effective_warmup + args.requests, args.input_len, vocab_size)
         sampling = {"temperature": 0, "max_new_tokens": args.output_len, "ignore_eos": True}
 
-        # Warm up scheduler, model kernels, attention kernels, sampling, and detokenizer.
-        engine.generate(
-            input_ids=all_ids[: args.warmup_requests], sampling_params=sampling
-        )
+        # Warm up with the exact measured batch shape. A single larger generate
+        # call would autotune BATCH_SIZE=effective_warmup, then charge the first
+        # measured BATCH_SIZE=args.batch_size call for a second search.
+        for start in range(0, effective_warmup, args.batch_size):
+            engine.generate(
+                input_ids=all_ids[start : start + args.batch_size],
+                sampling_params=sampling,
+            )
 
         outputs = []
         batch_wall_seconds = []
-        measured = all_ids[args.warmup_requests :]
+        batch_completion_tokens = []
+        measured = all_ids[effective_warmup:]
         benchmark_start = time.perf_counter()
         for start in range(0, len(measured), args.batch_size):
             batch = measured[start : start + args.batch_size]
             begin = time.perf_counter()
             result = engine.generate(input_ids=batch, sampling_params=sampling)
             batch_wall_seconds.append(time.perf_counter() - begin)
-            outputs.extend(result if isinstance(result, list) else [result])
+            batch_outputs = result if isinstance(result, list) else [result]
+            batch_completion_tokens.append(
+                sum(x["meta_info"]["completion_tokens"] for x in batch_outputs)
+            )
+            outputs.extend(batch_outputs)
         wall_seconds = time.perf_counter() - benchmark_start
 
         completion_tokens = sum(x["meta_info"]["completion_tokens"] for x in outputs)
@@ -98,7 +110,7 @@ def main():
                 "input_len": args.input_len,
                 "output_len": args.output_len,
                 "requests": args.requests,
-                "warmup_requests": args.warmup_requests,
+                "warmup_requests": effective_warmup,
                 "batch_size": args.batch_size,
             },
             "metrics": {
@@ -111,6 +123,12 @@ def main():
                 "request_latency_p50_seconds": percentile(request_latencies, 0.50),
                 "request_latency_p90_seconds": percentile(request_latencies, 0.90),
                 "batch_wall_seconds": batch_wall_seconds,
+                "batch_completion_tokens": batch_completion_tokens,
+                "steady_state_output_tokens_per_second": (
+                    sum(batch_completion_tokens[1:]) / sum(batch_wall_seconds[1:])
+                    if len(batch_wall_seconds) > 1
+                    else completion_tokens / wall_seconds
+                ),
             },
             "output_ids": [x["output_ids"] for x in outputs],
         }

@@ -44,5 +44,5 @@ SGLang 源码，方便分别阅读“serving interface”和“operator library�
 
 Qwen3-0.6B 可直接使用 Hugging Face id `Qwen/Qwen3-0.6B`。Llama 需要已有访问权限
 和权重；本次 A100 容器使用 `/models/Llama-3.1-8B-Instruct`。两者均以 BF16、TP=1、
-page size 1 运行。若换模型，应先确认它没有 v0.1 明确拒绝的 MLA、sliding window
+page size 1 运行。若换模型，应先确认它没有 v0.2 明确拒绝的 MLA、sliding window
 或 encoder-decoder attention。

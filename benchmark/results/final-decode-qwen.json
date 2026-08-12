@@ -1,0 +1,302 @@
+{
+  "metadata": {
+    "torch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "python": "3.12.3",
+    "time_unix": 1786566713.505967,
+    "warmup": 10,
+    "iterations": 50,
+    "operator": "decode",
+    "model_shape": "qwen3_0_6b",
+    "model_shapes": {
+      "teaching": {
+        "q_heads": 16,
+        "kv_heads": 4,
+        "head_dim": 128
+      },
+      "qwen3_0_6b": {
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "llama3_1_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      }
+    },
+    "stabilize_seconds": 1.0,
+    "selected_autotune_configs": {
+      "('decode_single', 1, 16, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 32, 16, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 8, 16, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 1, 16, 8, 128, 1024)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 64,
+        "num_warps": 2,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 1, 16, 8, 128, 4096)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 128,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 32, 16, 8, 128, 1024)": {
+        "NUM_SPLITS": 8,
+        "BLOCK_N": 64,
+        "num_warps": 2,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 32, 16, 8, 128, 4096)": {
+        "NUM_SPLITS": 8,
+        "BLOCK_N": 64,
+        "num_warps": 2,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 8, 16, 8, 128, 1024)": {
+        "NUM_SPLITS": 4,
+        "BLOCK_N": 64,
+        "num_warps": 2,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_split', 8, 16, 8, 128, 4096)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 128,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      }
+    }
+  },
+  "records": [
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 128,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 108.52351379394531,
+        "p50_us": 103.42399597167969,
+        "p90_us": 120.83200073242188,
+        "min_us": 100.35199737548828
+      },
+      "flashinfer": {
+        "mean_us": 112.76289367675781,
+        "p50_us": 105.47200012207031,
+        "p90_us": 120.93439483642578,
+        "min_us": 101.3759994506836
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 1024,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 158.94528198242188,
+        "p50_us": 151.552001953125,
+        "p90_us": 171.52000427246094,
+        "min_us": 130.04800415039062
+      },
+      "flashinfer": {
+        "mean_us": 122.47039031982422,
+        "p50_us": 113.66400146484375,
+        "p90_us": 129.2288055419922,
+        "min_us": 110.59200286865234
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 4096,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 174.36671447753906,
+        "p50_us": 141.31199645996094,
+        "p90_us": 264.1919860839844,
+        "min_us": 129.0240020751953
+      },
+      "flashinfer": {
+        "mean_us": 101.17120361328125,
+        "p50_us": 96.76800537109375,
+        "p90_us": 109.05599212646484,
+        "min_us": 93.18399810791016
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 128,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 111.55455017089844,
+        "p50_us": 100.86399841308594,
+        "p90_us": 150.83518981933594,
+        "min_us": 90.11199951171875
+      },
+      "flashinfer": {
+        "mean_us": 97.99679565429688,
+        "p50_us": 87.04000091552734,
+        "p90_us": 118.06719970703125,
+        "min_us": 83.96800231933594
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 1024,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 209.05984497070312,
+        "p50_us": 154.11199951171875,
+        "p90_us": 353.1776123046875,
+        "min_us": 129.0240020751953
+      },
+      "flashinfer": {
+        "mean_us": 114.42176055908203,
+        "p50_us": 97.2800064086914,
+        "p90_us": 146.84149169921875,
+        "min_us": 93.18399810791016
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 4096,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 213.70883178710938,
+        "p50_us": 204.79998779296875,
+        "p90_us": 235.92959594726562,
+        "min_us": 200.70399475097656
+      },
+      "flashinfer": {
+        "mean_us": 179.36383056640625,
+        "p50_us": 173.05599975585938,
+        "p90_us": 199.78240966796875,
+        "min_us": 168.9600067138672
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 128,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 100.0243148803711,
+        "p50_us": 94.20800018310547,
+        "p90_us": 109.67040252685547,
+        "min_us": 90.11199951171875
+      },
+      "flashinfer": {
+        "mean_us": 96.15360260009766,
+        "p50_us": 89.08799743652344,
+        "p90_us": 104.85758972167969,
+        "min_us": 84.99199676513672
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 1024,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 214.46653747558594,
+        "p50_us": 209.9199981689453,
+        "p90_us": 228.6591796875,
+        "min_us": 199.6800079345703
+      },
+      "flashinfer": {
+        "mean_us": 183.3369598388672,
+        "p50_us": 178.68798828125,
+        "p90_us": 204.28799438476562,
+        "min_us": 172.03199768066406
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "qwen3_0_6b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 4096,
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 530.0634155273438,
+        "p50_us": 523.7760009765625,
+        "p90_us": 558.7968139648438,
+        "min_us": 514.0479736328125
+      },
+      "flashinfer": {
+        "mean_us": 483.409912109375,
+        "p50_us": 471.03997802734375,
+        "p90_us": 525.107177734375,
+        "min_us": 451.5840148925781
+      }
+    }
+  ]
+}
