@@ -62,10 +62,17 @@ source "${repo_root}/.venv/bin/activate"
 echo "[quick start] Installing the pinned CUDA/SGLang runtime..."
 uv pip install --python "${repo_root}/.venv/bin/python" \
   --extra-index-url https://download.pytorch.org/whl/cu130 \
-  torch==2.13.0 pytest "flashinfer-python[cu13]==0.6.17" \
-  sglang-kernel==0.4.6.post1
+  torch==2.13.0 pytest sglang-kernel==0.4.6.post1
+# FlashInfer 0.6.17's metadata pins cuda-python 12.9, while Torch 2.13 uses
+# cuda-bindings 13.x. They coexist in the upstream SGLang image, but a clean uv
+# resolver correctly rejects that stale metadata combination. Install the wheel
+# itself without dependencies, then install its runtime dependencies below
+# against the CUDA 13 environment selected by Torch.
+uv pip install --python "${repo_root}/.venv/bin/python" \
+  --no-deps "flashinfer-python[cu13]==0.6.17"
 uv pip install --python "${repo_root}/.venv/bin/python" \
   apache-tvm-ffi==0.1.11 cuda-tile==1.6.0rc5 \
+  click einops nccl4py ninja numpy nvidia-cudnn-frontend nvidia-ml-py packaging tabulate \
   aiohttp blobfile==3.0.0 build compressed-tensors datasets distro easydict einops \
   fastapi gguf interegular ipython llguidance mistral-common modelscope msgspec \
   numba==0.65.1 nvidia-cutlass-dsl[cu13]==4.6.2 openai==2.6.1 orjson \
