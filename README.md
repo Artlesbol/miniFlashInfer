@@ -15,3 +15,5 @@ kernel; decode uses a short-sequence path plus split-KV online-softmax merging.
 Small Triton autotune spaces choose the launch configuration for BF16/A100.
 The SGLang change is kept as a small patch under `patches/` so the
 serving-engine boundary remains visible.
+
+miniFlashinfer is released under the [MIT License](LICENSE).
