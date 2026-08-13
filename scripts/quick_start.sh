@@ -89,9 +89,9 @@ echo "[quick start] Fetching and patching the pinned SGLang source..."
 bash "${repo_root}/scripts/fetch_upstreams.sh"
 sglang_dir="${repo_root}/third_party/sglang"
 patch_file="${repo_root}/patches/sglang-mini-flashinfer.patch"
-if git -C "${sglang_dir}" apply --check "${patch_file}"; then
+if git -C "${sglang_dir}" apply --check "${patch_file}" 2>/dev/null; then
   git -C "${sglang_dir}" apply "${patch_file}"
-elif ! git -C "${sglang_dir}" apply --reverse --check "${patch_file}"; then
+elif ! git -C "${sglang_dir}" apply --reverse --check "${patch_file}" 2>/dev/null; then
   echo "The miniFlashInfer patch does not match the pinned SGLang source." >&2
   exit 1
 fi
