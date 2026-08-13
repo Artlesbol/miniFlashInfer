@@ -38,19 +38,28 @@ bash scripts/quick_start.sh smoke
 Two modes are available:
 
 ```bash
-# Qwen3-0.6B only, covering short, medium, and prefill-heavy workloads
+# Qwen3-0.6B only, including a 1024-token decode workload
 bash scripts/quick_start.sh smoke
 
-# Qwen3-0.6B + Qwen3-8B; add Llama only when HF_TOKEN is present
+# 256 output tokens and 16 requests for each available model
 bash scripts/quick_start.sh benchmark
 
 # Include gated Llama-3.1-8B
 HF_TOKEN=hf_... bash scripts/quick_start.sh benchmark
 ```
 
-Smoke mode runs Qwen3-0.6B with the canonical 128/64, 1024/32, and 4096/32
-input/output scales. Benchmark mode uses 128/32 for the available models and
-skips Llama when `HF_TOKEN` is empty. Every workload is run once with
+Smoke mode runs only Qwen3-0.6B, but it is intentionally a substantial test:
+
+| Workload | Input/output tokens | Requests | Batch size |
+| --- | ---: | ---: | ---: |
+| short | 128/256 | 32 | 8 |
+| decode-heavy | 128/1024 | 16 | 8 |
+| medium | 1024/256 | 16 | 4 |
+| prefill-heavy | 4096/128 | 8 | 2 |
+
+Thus the decode-heavy row executes exactly 1024 autoregressive decode steps
+for each of 16 measured requests. Benchmark mode uses 128/256 and 16 requests
+for each available model, and skips Llama when `HF_TOKEN` is empty. Every workload is run once with
 FlashInfer and once with miniFlashInfer while all other SGLang arguments remain
 identical. JSON results and comparisons are written under
 `benchmark/results/quick-start-<timestamp>/`. `uv run --no-sync`

@@ -8,8 +8,8 @@ usage() {
   cat <<'EOF'
 Usage: bash scripts/quick_start.sh [smoke|benchmark]
 
-  smoke      Qwen3-0.6B at short, medium, and prefill-heavy scales (default)
-  benchmark  all available models at 128 input / 32 output tokens
+  smoke      Qwen3-0.6B across four scales, including 1024-token decode (default)
+  benchmark  available models at 128 input / 256 output, 16 requests
 
 Environment overrides:
   QWEN_SMALL_MODEL  default: Qwen/Qwen3-0.6B
@@ -137,16 +137,17 @@ run_workload() {
 }
 
 if [[ "${mode}" == "smoke" ]]; then
-  # These are the three canonical E2E scales from end_to_end_config.json.
   # Only the public 0.6B checkpoint is used, so smoke never needs a token.
-  run_workload qwen3-0.6b "${qwen_small_model}" short 128 64 16 8 8
-  run_workload qwen3-0.6b "${qwen_small_model}" medium 1024 32 8 4 4
-  run_workload qwen3-0.6b "${qwen_small_model}" prefill-heavy 4096 32 4 2 2
+  # The long decode case executes 1024 autoregressive decode steps per request.
+  run_workload qwen3-0.6b "${qwen_small_model}" short 128 256 32 8 8
+  run_workload qwen3-0.6b "${qwen_small_model}" decode-heavy 128 1024 16 8 8
+  run_workload qwen3-0.6b "${qwen_small_model}" medium 1024 256 16 4 4
+  run_workload qwen3-0.6b "${qwen_small_model}" prefill-heavy 4096 128 8 2 2
 else
-  run_workload qwen3-0.6b "${qwen_small_model}" short 128 32 8 2 2
-  run_workload qwen3-8b "${qwen_8b_model}" short 128 32 8 2 2
+  run_workload qwen3-0.6b "${qwen_small_model}" decode 128 256 16 4 4
+  run_workload qwen3-8b "${qwen_8b_model}" decode 128 256 16 2 2
   if [[ -n "${HF_TOKEN:-}" ]]; then
-    run_workload llama-3.1-8b "${llama_model}" short 128 32 8 2 2
+    run_workload llama-3.1-8b "${llama_model}" decode 128 256 16 2 2
   else
     echo "[quick start] HF_TOKEN is unset; skipping Llama-3.1-8B."
   fi
