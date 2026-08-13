@@ -7,6 +7,7 @@ name = "mini-flashinfer"
 version = "0.2.0"
 description = "A tiny, readable paged-attention backend for teaching LLM serving"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = ["torch>=2.4", "triton>=3.0"]
 
