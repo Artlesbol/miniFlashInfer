@@ -52,6 +52,10 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 cd "${repo_root}"
+# Xet can be dramatically slower or stall behind some data-center proxies.
+# Prefer Hugging Face Hub's ordinary resumable HTTP downloader for a reliable
+# first run on an otherwise empty machine. Users can explicitly override this.
+export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
 echo "[quick start] Creating the isolated Python 3.12 environment..."
 uv python install 3.12
 uv sync --python 3.12
