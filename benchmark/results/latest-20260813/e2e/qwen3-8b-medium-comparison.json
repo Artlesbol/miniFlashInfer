@@ -1,0 +1,17 @@
+{
+  "model": "/models/Qwen3-8B",
+  "workload": {
+    "input_len": 1024,
+    "output_len": 256,
+    "requests": 4,
+    "warmup_requests": 2,
+    "batch_size": 2
+  },
+  "output_ids_equal": false,
+  "flashinfer_output_tok_s": 47.60246732548021,
+  "mini_flashinfer_output_tok_s": 49.70868969139088,
+  "mini_over_flashinfer": 1.0442460755554843,
+  "flashinfer_steady_state_output_tok_s": 48.45285332689682,
+  "mini_flashinfer_steady_state_output_tok_s": 49.71514879171504,
+  "steady_state_mini_over_flashinfer": 1.026052035703695
+}

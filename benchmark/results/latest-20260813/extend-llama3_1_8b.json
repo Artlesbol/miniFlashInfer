@@ -1,0 +1,196 @@
+{
+  "metadata": {
+    "torch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "python": "3.12.13",
+    "time_unix": 1786631276.2499561,
+    "warmup": 100,
+    "iterations": 200,
+    "inner_repeats": 20,
+    "operator": "extend",
+    "model_shape": "llama3_1_8b",
+    "model_shapes": {
+      "teaching": {
+        "q_heads": 16,
+        "kv_heads": 4,
+        "head_dim": 128
+      },
+      "qwen3_0_6b": {
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "qwen3_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "llama3_1_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      }
+    },
+    "stabilize_seconds": 1.0,
+    "selected_autotune_configs": {
+      "('extend', 1, 32, 8, 128, 128, 128)": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('extend', 1, 32, 8, 128, 128, 2048)": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('extend', 2, 32, 8, 128, 128, 2048)": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('extend', 8, 32, 8, 128, 128, 128)": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('extend', 8, 32, 8, 128, 128, 2048)": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      }
+    }
+  },
+  "records": [
+    {
+      "operator": "extend",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "prefix_len": 0,
+        "extend_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 12.824575424194336,
+        "p50_us": 11.776000022888184,
+        "p90_us": 11.827199935913086,
+        "min_us": 11.673600196838379
+      },
+      "flashinfer": {
+        "mean_us": 16.839937210083008,
+        "p50_us": 16.23040008544922,
+        "p90_us": 16.332799911499023,
+        "min_us": 16.128000259399414
+      }
+    },
+    {
+      "operator": "extend",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "prefix_len": 1024,
+        "extend_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 76.12544250488281,
+        "p50_us": 74.23999786376953,
+        "p90_us": 75.67871856689453,
+        "min_us": 73.31839752197266
+      },
+      "flashinfer": {
+        "mean_us": 80.28851318359375,
+        "p50_us": 51.91680145263672,
+        "p90_us": 173.9878387451172,
+        "min_us": 50.63679885864258
+      }
+    },
+    {
+      "operator": "extend",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "prefix_len": 1024,
+        "extend_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 92.63513946533203,
+        "p50_us": 92.82559967041016,
+        "p90_us": 93.5526351928711,
+        "min_us": 87.65440368652344
+      },
+      "flashinfer": {
+        "mean_us": 92.43468475341797,
+        "p50_us": 92.41600036621094,
+        "p90_us": 93.49120330810547,
+        "min_us": 88.72959899902344
+      }
+    },
+    {
+      "operator": "extend",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "prefix_len": 0,
+        "extend_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 41.41542434692383,
+        "p50_us": 37.88800048828125,
+        "p90_us": 38.25151824951172,
+        "min_us": 37.27360153198242
+      },
+      "flashinfer": {
+        "mean_us": 53.111812591552734,
+        "p50_us": 32.563201904296875,
+        "p90_us": 153.45152282714844,
+        "min_us": 31.59039878845215
+      }
+    },
+    {
+      "operator": "extend",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "prefix_len": 1024,
+        "extend_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 710.841064453125,
+        "p50_us": 734.2592163085938,
+        "p90_us": 752.880615234375,
+        "min_us": 511.33441162109375
+      },
+      "flashinfer": {
+        "mean_us": 308.9835510253906,
+        "p50_us": 313.03680419921875,
+        "p90_us": 316.98944091796875,
+        "min_us": 202.49600219726562
+      }
+    }
+  ]
+}
