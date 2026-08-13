@@ -29,7 +29,8 @@ set; without a token the script skips Llama instead of failing.
 The command below installs `uv` if necessary, downloads Python 3.12, creates
 and activates `.venv` inside the script, runs `uv sync`, installs the pinned
 CUDA/SGLang stack, applies the miniFlashInfer SGLang patch, checks the kernels,
-and benchmarks both attention backends:
+downloads models through Hugging Face's resumable HTTP path, and benchmarks
+both attention backends:
 
 ```bash
 bash scripts/quick_start.sh smoke
