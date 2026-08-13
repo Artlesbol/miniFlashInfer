@@ -9,6 +9,7 @@ import importlib.metadata
 from pathlib import Path
 
 import sglang as sgl
+import torch
 
 
 BASE_INVARIANTS = {
@@ -102,6 +103,10 @@ def main():
             "invariants": invariants,
             "environment": {
                 "torch": importlib.metadata.version("torch"),
+                "cuda": torch.version.cuda,
+                "gpu": torch.cuda.get_device_name(0),
+                "compute_capability": list(torch.cuda.get_device_capability(0)),
+                "gpu_memory_bytes": torch.cuda.get_device_properties(0).total_memory,
                 "sglang": importlib.metadata.version("sglang"),
                 "flashinfer_python": importlib.metadata.version("flashinfer-python"),
             },
