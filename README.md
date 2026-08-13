@@ -23,31 +23,37 @@ miniFlashinfer is released under the [MIT License](LICENSE).
 Requirements: Linux, an NVIDIA Ampere-or-newer GPU (BF16/SM80+), a working
 NVIDIA driver, `git`, and `curl`. The 8B BF16 checkpoints normally need at
 least 24 GiB of GPU memory. Model downloads also require roughly 35 GiB of disk
-cache. Llama-3.1-8B is gated; accept its Hugging Face license and export
-`HF_TOKEN`, or point `LLAMA_MODEL` at a local checkpoint.
+cache. Llama-3.1-8B is gated and is tested only when `HF_TOKEN` is explicitly
+set; without a token the script skips Llama instead of failing.
 
 The command below installs `uv` if necessary, downloads Python 3.12, creates
 and activates `.venv` inside the script, runs `uv sync`, installs the pinned
 CUDA/SGLang stack, applies the miniFlashInfer SGLang patch, checks the kernels,
-and benchmarks both attention backends on all three models:
+and benchmarks both attention backends:
 
 ```bash
-HF_TOKEN=hf_... bash scripts/quick_start.sh smoke
+bash scripts/quick_start.sh smoke
 ```
 
 Two modes are available:
 
 ```bash
-# 2 requests/model/backend: installation and end-to-end smoke timing
+# Qwen3-0.6B only, covering short, medium, and prefill-heavy workloads
 bash scripts/quick_start.sh smoke
 
-# 8 requests/model/backend: a less noisy end-to-end comparison
+# Qwen3-0.6B + Qwen3-8B; add Llama only when HF_TOKEN is present
 bash scripts/quick_start.sh benchmark
+
+# Include gated Llama-3.1-8B
+HF_TOKEN=hf_... bash scripts/quick_start.sh benchmark
 ```
 
-Each model is run once with FlashInfer and once with miniFlashInfer while all
-other SGLang arguments remain identical. JSON results and comparisons are
-written under `benchmark/results/quick-start-<timestamp>/`. `uv run --no-sync`
+Smoke mode runs Qwen3-0.6B with the canonical 128/64, 1024/32, and 4096/32
+input/output scales. Benchmark mode uses 128/32 for the available models and
+skips Llama when `HF_TOKEN` is empty. Every workload is run once with
+FlashInfer and once with miniFlashInfer while all other SGLang arguments remain
+identical. JSON results and comparisons are written under
+`benchmark/results/quick-start-<timestamp>/`. `uv run --no-sync`
 is used after the pinned runtime is installed, so every command stays in the
 isolated environment without a later sync removing SGLang's CUDA packages.
 Each result records the GPU model, compute capability, VRAM, CUDA version, and
@@ -58,7 +64,14 @@ Models and memory settings can be overridden without editing the script:
 ```bash
 QWEN_SMALL_MODEL=/models/Qwen3-0.6B \
 QWEN_8B_MODEL=/models/Qwen3-8B \
-LLAMA_MODEL=/models/Llama-3.1-8B-Instruct \
 MEM_FRACTION=0.85 \
+bash scripts/quick_start.sh benchmark
+```
+
+To benchmark a local Llama checkpoint, the explicit opt-in rule still applies:
+
+```bash
+HF_TOKEN=local-weights \
+LLAMA_MODEL=/models/Llama-3.1-8B-Instruct \
 bash scripts/quick_start.sh benchmark
 ```
