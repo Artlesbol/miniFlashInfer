@@ -27,11 +27,17 @@ MODEL_SHAPES = {
     "teaching": {"q_heads": 16, "kv_heads": 4, "head_dim": 128},
     # TP=1 attention shapes of the two end-to-end target models.
     "qwen3_0_6b": {"q_heads": 16, "kv_heads": 8, "head_dim": 128},
+    "qwen3_8b": {"q_heads": 32, "kv_heads": 8, "head_dim": 128},
     "llama3_1_8b": {"q_heads": 32, "kv_heads": 8, "head_dim": 128},
 }
 
 
-def measure(fn, warmup: int, iterations: int) -> dict[str, float]:
+def measure(
+    fn, warmup: int, iterations: int, inner_repeats: int = 20
+) -> dict[str, float]:
+    # Re-raise clocks before each backend. Timing several calls per Event keeps
+    # microsecond kernels from falling into A100's idle clock between samples.
+    stabilize_gpu(0.5)
     for _ in range(warmup):
         fn()
     torch.cuda.synchronize()
@@ -40,10 +46,11 @@ def measure(fn, warmup: int, iterations: int) -> dict[str, float]:
         start = torch.cuda.Event(enable_timing=True)
         end = torch.cuda.Event(enable_timing=True)
         start.record()
-        fn()
+        for _ in range(inner_repeats):
+            fn()
         end.record()
         end.synchronize()
-        samples.append(start.elapsed_time(end) * 1000.0)
+        samples.append(start.elapsed_time(end) * 1000.0 / inner_repeats)
     values = torch.tensor(samples)
     return {
         "mean_us": values.mean().item(),
@@ -275,6 +282,7 @@ def main(default_operator=None):
             "time_unix": time.time(),
             "warmup": args.warmup,
             "iterations": args.iterations,
+            "inner_repeats": 20,
             "operator": args.operator,
             "model_shape": args.model_shape,
             "model_shapes": MODEL_SHAPES,

@@ -20,6 +20,7 @@ The target TP=1 attention shapes are encoded in `bench_ops.py`:
 | Model shape | Q heads | KV heads | head dim |
 |---|---:|---:|---:|
 | Qwen3-0.6B | 16 | 8 | 128 |
+| Qwen3-8B | 32 | 8 | 128 |
 | Llama-3.1-8B | 32 | 8 | 128 |
 
 `bench_ops.py --operator all` remains available for a full matrix. It is an

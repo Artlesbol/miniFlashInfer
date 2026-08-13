@@ -1,0 +1,601 @@
+{
+  "metadata": {
+    "torch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "python": "3.12.3",
+    "time_unix": 1786597289.0832322,
+    "warmup": 100,
+    "iterations": 200,
+    "inner_repeats": 20,
+    "operator": "decode",
+    "model_shape": "llama3_1_8b",
+    "model_shapes": {
+      "teaching": {
+        "q_heads": 16,
+        "kv_heads": 4,
+        "head_dim": 128
+      },
+      "qwen3_0_6b": {
+        "q_heads": 16,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "qwen3_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "llama3_1_8b": {
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      }
+    },
+    "stabilize_seconds": 3.0,
+    "selected_autotune_configs": {
+      "('decode_grouped', 1, 32, 8, 128, 4096)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped', 2, 32, 8, 128, 4096)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped', 32, 32, 8, 128, 4096)": {
+        "NUM_SPLITS": 16,
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped', 8, 32, 8, 128, 4096)": {
+        "NUM_SPLITS": 8,
+        "BLOCK_N": 32,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 1
+      },
+      "('decode_grouped_single', 1, 32, 8, 128, 1024)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped_single', 1, 32, 8, 128, 2048)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped_single', 2, 32, 8, 128, 1024)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped_single', 2, 32, 8, 128, 2048)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped_single', 32, 32, 8, 128, 1024)": {
+        "BLOCK_N": 32,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 1
+      },
+      "('decode_grouped_single', 32, 32, 8, 128, 2048)": {
+        "BLOCK_N": 32,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 1
+      },
+      "('decode_grouped_single', 8, 32, 8, 128, 1024)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_grouped_single', 8, 32, 8, 128, 2048)": {
+        "BLOCK_N": 128,
+        "num_warps": 8,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 1, 32, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 2, 32, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 32, 32, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      },
+      "('decode_single', 8, 32, 8, 128, 128)": {
+        "BLOCK_N": 64,
+        "num_warps": 4,
+        "num_ctas": 1,
+        "num_stages": 2
+      }
+    }
+  },
+  "records": [
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 65.05651092529297,
+        "p50_us": 63.36000061035156,
+        "p90_us": 70.46144104003906,
+        "min_us": 60.518402099609375
+      },
+      "flashinfer": {
+        "mean_us": 59.35027313232422,
+        "p50_us": 55.372798919677734,
+        "p90_us": 71.3881607055664,
+        "min_us": 51.20000076293945
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 1024,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 69.18988037109375,
+        "p50_us": 68.27519989013672,
+        "p90_us": 77.00479888916016,
+        "min_us": 60.467201232910156
+      },
+      "flashinfer": {
+        "mean_us": 64.76492309570312,
+        "p50_us": 62.02880096435547,
+        "p90_us": 69.19168090820312,
+        "min_us": 58.00960159301758
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 1056,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 90.45298767089844,
+        "p50_us": 70.4000015258789,
+        "p90_us": 148.73599243164062,
+        "min_us": 60.41600036621094
+      },
+      "flashinfer": {
+        "mean_us": 64.30464172363281,
+        "p50_us": 59.62240219116211,
+        "p90_us": 71.57760620117188,
+        "min_us": 57.90719985961914
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 2048,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 71.34541320800781,
+        "p50_us": 64.43519592285156,
+        "p90_us": 86.43071746826172,
+        "min_us": 61.49119567871094
+      },
+      "flashinfer": {
+        "mean_us": 66.86258697509766,
+        "p50_us": 61.51679611206055,
+        "p90_us": 73.9891128540039,
+        "min_us": 58.47039794921875
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 1,
+        "kv_len": 4096,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 119.20845031738281,
+        "p50_us": 107.0592041015625,
+        "p90_us": 152.18678283691406,
+        "min_us": 95.74400329589844
+      },
+      "flashinfer": {
+        "mean_us": 76.9464340209961,
+        "p50_us": 69.3759994506836,
+        "p90_us": 110.41791534423828,
+        "min_us": 58.0608024597168
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "kv_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 72.5002212524414,
+        "p50_us": 69.50399780273438,
+        "p90_us": 84.69503784179688,
+        "min_us": 60.92799758911133
+      },
+      "flashinfer": {
+        "mean_us": 60.246273040771484,
+        "p50_us": 58.854400634765625,
+        "p90_us": 70.93759155273438,
+        "min_us": 42.29119873046875
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "kv_len": 1024,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 64.5749740600586,
+        "p50_us": 59.238399505615234,
+        "p90_us": 74.34239959716797,
+        "min_us": 58.624000549316406
+      },
+      "flashinfer": {
+        "mean_us": 125.45765686035156,
+        "p50_us": 109.05599975585938,
+        "p90_us": 190.97084045410156,
+        "min_us": 64.30719757080078
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "kv_len": 1056,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 135.58067321777344,
+        "p50_us": 121.2672119140625,
+        "p90_us": 204.559326171875,
+        "min_us": 76.33919525146484
+      },
+      "flashinfer": {
+        "mean_us": 94.6119613647461,
+        "p50_us": 80.84480285644531,
+        "p90_us": 139.57632446289062,
+        "min_us": 49.40800094604492
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "kv_len": 2048,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 76.13363647460938,
+        "p50_us": 70.65599822998047,
+        "p90_us": 99.8451156616211,
+        "min_us": 54.88640213012695
+      },
+      "flashinfer": {
+        "mean_us": 80.47821044921875,
+        "p50_us": 67.96800231933594,
+        "p90_us": 116.40831756591797,
+        "min_us": 52.27519989013672
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 2,
+        "kv_len": 4096,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 111.64031982421875,
+        "p50_us": 110.41279602050781,
+        "p90_us": 128.36851501464844,
+        "min_us": 94.6688003540039
+      },
+      "flashinfer": {
+        "mean_us": 65.0754623413086,
+        "p50_us": 65.02400207519531,
+        "p90_us": 80.7936019897461,
+        "min_us": 41.72800064086914
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 70.7031021118164,
+        "p50_us": 68.01919555664062,
+        "p90_us": 79.77983856201172,
+        "min_us": 61.49119567871094
+      },
+      "flashinfer": {
+        "mean_us": 62.022911071777344,
+        "p50_us": 58.57279968261719,
+        "p90_us": 80.32767486572266,
+        "min_us": 13.46560001373291
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 1024,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 65.65811157226562,
+        "p50_us": 65.63839721679688,
+        "p90_us": 80.94720458984375,
+        "min_us": 48.38399887084961
+      },
+      "flashinfer": {
+        "mean_us": 68.08934783935547,
+        "p50_us": 64.02560424804688,
+        "p90_us": 78.09024047851562,
+        "min_us": 34.30400085449219
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 1056,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 77.7123794555664,
+        "p50_us": 68.3008041381836,
+        "p90_us": 90.73664093017578,
+        "min_us": 52.42879867553711
+      },
+      "flashinfer": {
+        "mean_us": 104.90316772460938,
+        "p50_us": 87.09120178222656,
+        "p90_us": 178.43711853027344,
+        "min_us": 37.119998931884766
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 2048,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 107.2906265258789,
+        "p50_us": 99.99359893798828,
+        "p90_us": 129.08030700683594,
+        "min_us": 98.9696044921875
+      },
+      "flashinfer": {
+        "mean_us": 73.50272369384766,
+        "p50_us": 69.17120361328125,
+        "p90_us": 69.63199615478516,
+        "min_us": 68.14720153808594
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 8,
+        "kv_len": 4096,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 155.31674194335938,
+        "p50_us": 151.34719848632812,
+        "p90_us": 169.2262420654297,
+        "min_us": 131.0207977294922
+      },
+      "flashinfer": {
+        "mean_us": 167.91424560546875,
+        "p50_us": 165.70880126953125,
+        "p90_us": 179.8656005859375,
+        "min_us": 139.4687957763672
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 128,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 77.09490966796875,
+        "p50_us": 70.73280334472656,
+        "p90_us": 121.16991424560547,
+        "min_us": 39.62879943847656
+      },
+      "flashinfer": {
+        "mean_us": 64.99430847167969,
+        "p50_us": 62.694400787353516,
+        "p90_us": 75.55583953857422,
+        "min_us": 27.647998809814453
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 1024,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 172.3822021484375,
+        "p50_us": 170.67520141601562,
+        "p90_us": 184.627197265625,
+        "min_us": 129.07521057128906
+      },
+      "flashinfer": {
+        "mean_us": 176.2291259765625,
+        "p50_us": 175.59039306640625,
+        "p90_us": 192.87551879882812,
+        "min_us": 125.33760070800781
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 1056,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 182.03929138183594,
+        "p50_us": 182.6815948486328,
+        "p90_us": 196.13185119628906,
+        "min_us": 152.6783905029297
+      },
+      "flashinfer": {
+        "mean_us": 183.9779815673828,
+        "p50_us": 183.9871826171875,
+        "p90_us": 198.5587158203125,
+        "min_us": 155.90399169921875
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 2048,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 375.9390563964844,
+        "p50_us": 378.0863952636719,
+        "p90_us": 409.10333251953125,
+        "min_us": 324.71038818359375
+      },
+      "flashinfer": {
+        "mean_us": 314.84210205078125,
+        "p50_us": 296.447998046875,
+        "p90_us": 383.098876953125,
+        "min_us": 244.7360076904297
+      }
+    },
+    {
+      "operator": "decode",
+      "model_shape": "llama3_1_8b",
+      "shape": {
+        "batch": 32,
+        "kv_len": 4096,
+        "q_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128
+      },
+      "mini_flashinfer": {
+        "mean_us": 608.7025146484375,
+        "p50_us": 601.2415771484375,
+        "p90_us": 673.08544921875,
+        "min_us": 459.8783874511719
+      },
+      "flashinfer": {
+        "mean_us": 807.935791015625,
+        "p50_us": 799.795166015625,
+        "p90_us": 856.3148803710938,
+        "min_us": 635.3919677734375
+      }
+    }
+  ]
+}

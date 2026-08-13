@@ -6,6 +6,8 @@
 - Docker container: `miniflashinfer-a100`
 - Model path in container: `/models` (host source `/rjs/data`; current container
   keeps the selected checkpoints under the same path).
+- Qwen3-8B validated model path: `/models/Qwen3-8B-complete` (five BF16
+  safetensors shards copied from host `/rjs/data/Qwen3-8B`).
 - GPU: NVIDIA A100-SXM4-40GB
 - The same named container must be reused for all correctness and benchmark runs.
 - Do not compare results collected from different containers or dependency stacks.

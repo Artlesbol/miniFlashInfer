@@ -11,6 +11,12 @@
 - `llama-medium-{flash,mini}-final.json`: 1024 input / 32 output tokens, 8
   requests and batch 2 with the same Llama memory setting. Per-batch raw times
   support both full wall-clock and steady-state comparisons.
+- `stable-{kv-append,decode,extend}-{qwen3_0_6b,llama3_1_8b}.json` and
+  `stable-{kv-append,decode,extend}-qwen3_8b.json`: the three-model operator
+  matrix under one timing protocol (200 samples, 20 launches per CUDA Event).
+- `qwen3-8b-{short,medium}-{flash,mini}.json`: Qwen3-8B end-to-end results for
+  128/32 and 1024/32 workloads, with 8 warmup and 8 measured requests at batch 2.
+- `three-model-summary.md`: compact comparison of all three models.
 
 The older files without a final/v2/v4 suffix preserve the unoptimized teaching
 baseline used in the performance investigation.
