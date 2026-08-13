@@ -1,0 +1,17 @@
+{
+  "model": "/models/Qwen3-0.6B",
+  "workload": {
+    "input_len": 128,
+    "output_len": 1024,
+    "requests": 16,
+    "warmup_requests": 8,
+    "batch_size": 8
+  },
+  "output_ids_equal": false,
+  "flashinfer_output_tok_s": 257.63259887609405,
+  "mini_flashinfer_output_tok_s": 248.66250238636178,
+  "mini_over_flashinfer": 0.9651826029436347,
+  "flashinfer_steady_state_output_tok_s": 252.29023286795007,
+  "mini_flashinfer_steady_state_output_tok_s": 248.11796617453496,
+  "steady_state_mini_over_flashinfer": 0.9834624327466577
+}

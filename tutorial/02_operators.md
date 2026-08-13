@@ -20,8 +20,8 @@ kv_head = q_head // (num_q_heads // num_kv_heads)
 ```
 
 decode 根据 shape 走三条易读路径：短序列每个 `(query, q_head)` 串行扫描 KV；
-Llama 的 4:1 GQA 在约 1K 长度让一个 program 同时处理共享 KV head 的四个 Q heads，
-K/V tile 只加载一次并直接写最终输出；更长序列再把 KV 拆成 4/8/16 段，stage 1
+2:1/4:1 GQA 让一个 program 同时处理共享 KV head 的 Q heads，K/V tile 只加载一次
+并直接写最终输出；更长序列再把 KV 拆成 4/8/16 段，stage 1
 按 GQA group 计算 online-softmax 状态，stage 2 用 log-sum-exp 权重合并。后者在 batch
 很小时产生足够 CTA 占满 A100。为了不保存整行 attention score，每段只保存输出
 向量和 LSE。对当前 block 的最大值 `b` 和旧状态
@@ -37,6 +37,10 @@ output = acc / l
 中间计算和 split 状态用 FP32，输出回到 Q 的 BF16 dtype。split 数、KV tile、warps
 和 pipeline stages 由有限 Triton autotune 搜索；KV 长度按 2 的幂桶化，避免 decode
 每增加一个 token 都触发新搜索。
+
+2:1 GQA 仍采用同一份 kernel，而不是复制一个专用实现。为了让 A100 上的 `tl.dot`
+保持规则的小 tile，Q 维固定为 4 行：2:1 时后两行用 mask 补零，也不写回；4:1 时
+四行都有效。这是少量冗余计算换取更友好的 Tensor Core tile，同时保持实现容易讲解。
 
 ## 2.3 Prefill/extend attention：Tensor Core query tiling
 
@@ -72,6 +76,6 @@ docker exec miniflashinfer-a100 sh -lc \
   'cd /workspace/miniFlashinfer && pytest -q tests/test_ops.py'
 ```
 
-A100 实测为 `7 passed`，其中包含单阶段和 split-KV 的 Llama 4:1 GQA 路径，以及“FP16
+A100 实测为 `9 passed`，其中包含单阶段和 split-KV 的 Qwen 2:1、Llama 4:1 GQA 路径，以及“FP16
 必须拒绝”的负向测试。当前实现仅支持
 BF16；这应当先于任何性能测试执行，性能数字不能替代正确性。

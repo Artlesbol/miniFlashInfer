@@ -2,8 +2,8 @@
 
 建议每次只改一项，并先扩充 reference test，再跑逐算子，最后跑相同端到端 trace。
 
-1. **Qwen 2:1 grouped GQA**：当前单阶段 KV 复用特化 4:1 GQA；把布局推广到 2:1，
-   重点观察寄存器占用与 batch=8/kv=1024。
+1. **融合 2:1 GQA 的空行**：当前用固定四行 tile 和 mask 支持 Qwen 2:1；尝试把两个
+   KV heads 合入一个 program，比较减少空行与增加地址计算的取舍。
 2. **融合 split merge**：研究 cooperative launch 或 persistent CTA，减少长 decode 的
    第二次 kernel launch，同时保持 online-softmax 状态容易验证。
 3. **真正的 page size > 1**：把 page id 与 page 内 offset 分开，测试最后一页不满。

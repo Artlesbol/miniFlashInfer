@@ -142,6 +142,8 @@ def paged_attention_kernel(
 
 @triton.autotune(
     configs=[
+        triton.Config({"BLOCK_N": 32}, num_warps=2, num_stages=1),
+        triton.Config({"BLOCK_N": 64}, num_warps=2, num_stages=2),
         triton.Config({"BLOCK_N": 32}, num_warps=4, num_stages=1),
         triton.Config({"BLOCK_N": 64}, num_warps=4, num_stages=2),
         triton.Config({"BLOCK_N": 128}, num_warps=8, num_stages=2),
@@ -176,10 +178,13 @@ def grouped_decode_kernel(
     BLOCK_D: tl.constexpr,
     GROUP_SIZE: tl.constexpr,
 ):
-    """Single-stage GQA decode: one K/V load serves four query heads."""
+    """Single-stage GQA decode: one K/V load serves a small query-head group."""
     req = tl.program_id(0)
     kv_head = tl.program_id(1)
-    group = tl.arange(0, GROUP_SIZE)
+    # Keep the dot-product tile four rows wide.  For 2:1 GQA the two inactive
+    # rows are masked, which gives Triton a friendlier teaching-sized MMA tile.
+    group = tl.arange(0, 4)
+    group_mask = group < GROUP_SIZE
     dims = tl.arange(0, BLOCK_D)
     dim_mask = dims < head_dim
     kv_len = tl.load(seq_lens + req)
@@ -190,12 +195,12 @@ def grouped_decode_kernel(
         + req * stride_qt
         + q_heads[:, None] * stride_qh
         + dims[None, :],
-        mask=dim_mask[None, :],
+        mask=group_mask[:, None] & dim_mask[None, :],
         other=0.0,
     )
-    running_max = tl.full((GROUP_SIZE,), -float("inf"), tl.float32)
-    running_sum = tl.zeros((GROUP_SIZE,), tl.float32)
-    accumulator = tl.zeros((GROUP_SIZE, BLOCK_D), tl.float32)
+    running_max = tl.full((4,), -float("inf"), tl.float32)
+    running_sum = tl.zeros((4,), tl.float32)
+    accumulator = tl.zeros((4, BLOCK_D), tl.float32)
 
     for block_start in tl.range(0, kv_len, BLOCK_N):
         keys = block_start + tl.arange(0, BLOCK_N)
@@ -240,7 +245,7 @@ def grouped_decode_kernel(
         + q_heads[:, None] * stride_oh
         + dims[None, :],
         accumulator / running_sum[:, None],
-        mask=dim_mask[None, :],
+        mask=group_mask[:, None] & dim_mask[None, :],
     )
 
 
@@ -369,6 +374,10 @@ def split_decode_kernel(
 
 @triton.autotune(
     configs=[
+        triton.Config({"NUM_SPLITS": 4, "BLOCK_N": 32}, num_warps=2, num_stages=1),
+        triton.Config({"NUM_SPLITS": 8, "BLOCK_N": 32}, num_warps=2, num_stages=1),
+        triton.Config({"NUM_SPLITS": 8, "BLOCK_N": 64}, num_warps=2, num_stages=2),
+        triton.Config({"NUM_SPLITS": 16, "BLOCK_N": 64}, num_warps=2, num_stages=2),
         triton.Config({"NUM_SPLITS": 4, "BLOCK_N": 32}, num_warps=4, num_stages=1),
         triton.Config({"NUM_SPLITS": 8, "BLOCK_N": 32}, num_warps=4, num_stages=1),
         triton.Config({"NUM_SPLITS": 8, "BLOCK_N": 64}, num_warps=4, num_stages=2),
@@ -418,7 +427,8 @@ def grouped_split_decode_kernel(
     req = tl.program_id(0)
     kv_head = tl.program_id(1)
     split = tl.program_id(2)
-    group = tl.arange(0, GROUP_SIZE)
+    group = tl.arange(0, 4)
+    group_mask = group < GROUP_SIZE
     dims = tl.arange(0, BLOCK_D)
     dim_mask = dims < head_dim
     kv_len = tl.load(seq_lens + req)
@@ -432,12 +442,12 @@ def grouped_split_decode_kernel(
         + req * stride_qt
         + q_heads[:, None] * stride_qh
         + dims[None, :],
-        mask=dim_mask[None, :],
+        mask=group_mask[:, None] & dim_mask[None, :],
         other=0.0,
     )
-    running_max = tl.full((GROUP_SIZE,), -float("inf"), tl.float32)
-    running_sum = tl.zeros((GROUP_SIZE,), tl.float32)
-    accumulator = tl.zeros((GROUP_SIZE, BLOCK_D), tl.float32)
+    running_max = tl.full((4,), -float("inf"), tl.float32)
+    running_sum = tl.zeros((4,), tl.float32)
+    accumulator = tl.zeros((4, BLOCK_D), tl.float32)
 
     for block_start in tl.range(split_start, split_end, BLOCK_N):
         keys = block_start + tl.arange(0, BLOCK_N)
@@ -485,7 +495,7 @@ def grouped_split_decode_kernel(
     tl.store(
         partial + partial_base + dims[None, :],
         tl.where(valid, accumulator / running_sum[:, None], 0.0),
-        mask=dim_mask[None, :],
+        mask=group_mask[:, None] & dim_mask[None, :],
     )
     tl.store(
         partial_lse
@@ -493,6 +503,7 @@ def grouped_split_decode_kernel(
         + q_heads * lse_head_stride
         + split * lse_split_stride,
         tl.where(valid, running_max + tl.log(running_sum), -float("inf")),
+        mask=group_mask,
     )
 
 

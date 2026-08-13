@@ -77,9 +77,9 @@ def test_decode_attention(q_heads, kv_heads, head_dim):
     torch.testing.assert_close(actual, expected, rtol=2e-2, atol=2e-2)
 
 
-@pytest.mark.parametrize("length", [1056, 2050])
-def test_long_grouped_decode_attention(length):
-    """Exercise Llama's single-stage and split 4:1 GQA decode paths."""
+@pytest.mark.parametrize("q_heads,length", [(16, 1056), (16, 2050), (32, 1056), (32, 2050)])
+def test_long_grouped_decode_attention(q_heads, length):
+    """Exercise Qwen 2:1 and Llama 4:1 grouped decode paths."""
     torch.manual_seed(3)
     dtype = torch.bfloat16
     lengths = torch.tensor([length], device="cuda", dtype=torch.int32)
@@ -87,7 +87,7 @@ def test_long_grouped_decode_attention(length):
     req_to_token = torch.arange(length, device="cuda").reshape(1, length)
     k = torch.randn(length, 8, 128, device="cuda", dtype=dtype)
     v = torch.randn_like(k)
-    q = torch.randn(1, 32, 128, device="cuda", dtype=dtype)
+    q = torch.randn(1, q_heads, 128, device="cuda", dtype=dtype)
     metadata = build_decode_metadata(req_pool_indices, lengths)
     scale = 1 / math.sqrt(q.shape[-1])
     actual = paged_attention(q, k, v, req_to_token, metadata, scale)

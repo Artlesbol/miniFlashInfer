@@ -52,6 +52,24 @@ Core。结果是长 decode 最差约 26x，带 prefix extend 最差 111x。
 
 ## 4.4 严格单变量端到端结果
 
+### 2:1 GQA 增量验证（2026-08-13）
+
+Qwen3-0.6B 实际 decode shape（BF16、batch 8、16Q/8KV/128D）先单独测量；KV 长度
+128/256/384/512/768/1024/1152/1280 各进行 5 轮，并交错 backend 顺序。八点
+`mini p50 / FlashInfer p50` 几何平均为 **0.978x**，范围为 0.767–1.157x，因此先通过
+“整体打平”门槛，再运行模型。
+
+端到端使用 128 输入、1024 输出、16 请求、batch 8。两套 engine 严格串行运行，除
+attention backend 外 invariants hash 相同：
+
+| 口径 | FlashInfer | miniFlashInfer | mini / FlashInfer |
+|---|---:|---:|---:|
+| 完整 output tok/s | 257.63 | 248.66 | 0.965x |
+| 排除双方首批后的稳态 output tok/s | 252.29 | 248.12 | 0.983x |
+
+这表明 2:1 教学 kernel 在长 decode 的稳态端到端已基本持平；完整口径仍落后 3.5%，
+不能表述成全面更快。
+
 `bench_sglang.py` 对模型路径及除 backend 外所有 engine 参数计算 SHA-256；比较脚本
 要求 hash、workload 和完整 invariants 相同。两组都使用 BF16、TP=1、page size 1、
 固定请求 token/seed，并关闭 CUDA Graph、radix cache、overlap schedule 和 chunked

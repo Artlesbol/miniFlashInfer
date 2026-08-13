@@ -139,7 +139,11 @@ def paged_attention(
             )
         return output
     group_size = q.shape[1] // k_cache.shape[1]
-    if metadata.num_kv_splits > 1 and group_size == 4 and metadata.max_kv_len <= 2048:
+    grouped_single = (
+        (group_size == 2 and metadata.num_kv_splits <= 5)
+        or (group_size == 4 and metadata.num_kv_splits > 1 and metadata.max_kv_len <= 2048)
+    )
+    if grouped_single:
         key = (
             "decode_grouped_single",
             q.shape[0],
@@ -201,7 +205,7 @@ def paged_attention(
         metadata.partial_output, metadata.partial_lse = workspace
         partial = metadata.partial_output
         partial_lse = metadata.partial_lse
-        grouped = group_size == 4
+        grouped = group_size in (2, 4)
         key = (
             "decode_grouped" if grouped else "decode_split",
             q.shape[0],
