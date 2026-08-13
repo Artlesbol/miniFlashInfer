@@ -140,7 +140,14 @@ def main():
         path = Path(args.output)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2))
-        print(json.dumps(payload, indent=2))
+        print(json.dumps({
+            "model": payload["model"],
+            "backend": payload["backend"],
+            "workload": payload["workload"],
+            "environment": payload["environment"],
+            "metrics": payload["metrics"],
+            "output": str(path),
+        }, indent=2))
     finally:
         engine.shutdown()
 
